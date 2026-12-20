@@ -188,12 +188,13 @@ def fiscal_range(ws):
     ist damit der verlaesslichste Anker fuer den Jahresbeginn. Im Blatt 2024
     steht sonst eine verirrte Nachbuchung vom 28.04.2023 ganz vorne.
     """
+    heute = datetime.date.today()
     ds, start = [], None
     f = find_ledger(ws)
     rc = f[2] if f else None
     for r in range(18, ws.max_row + 1):
         d = parse_date(ws.cell(row=r, column=13).value)
-        if not d:
+        if not d or d > heute:
             continue
         ds.append(d)
         if rc:
@@ -201,9 +202,7 @@ def fiscal_range(ws):
             if isinstance(grund, str) and "yearly" in grund.lower():
                 if start is None or d < start:
                     start = d
-    # Aus der Anwesenheit zaehlen nur Termine, bei denen auch jemand erfasst
-    # ist. Der Statistiker traegt die kommenden Freitage gerne schon im Voraus
-    # ein (24.10.2026: bis 08.01.2027), die sind noch keine Termine.
+    # Termine aus der Zukunft sind hier schon weg, darum siehe S._attendance_rows.
     ds.extend(d for d, _ in S.attendance(ws)[0])
     if not ds:
         return None, None, 0
@@ -285,16 +284,14 @@ def main():
     _, stand_neu, _ = fiscal_range(letztes_blatt)
     stand_alt = a.get("asOf")
 
-    # Ein Stand in der Zukunft heisst: in der Mappe sind Termine vorerfasst
-    # (so am 24.10.2026, Termine bis 08.01.2027). Das ist nie richtig und darf
-    # auch mit --check nicht als "neuer" durchgehen, sonst blockiert der
-    # falsche Stand jede spaetere, korrekte Mappe. Rueckgabe 2 = Fehler.
-    heute = datetime.date.today().isoformat()
-    if stand_neu and stand_neu > heute and not args.force:
-        print(f"FEHLER: Mappe {os.path.basename(args.workbook)} endet am {stand_neu}, "
-              f"das liegt nach heute ({heute}). Vermutlich vorerfasste Termine "
-              f"im Blatt {sheets[-1][1]}. Nichts geschrieben.")
-        sys.exit(2)
+    # Vorerfasste Termine werden beim Lesen uebergangen, nicht mehr als Fehler
+    # behandelt. Bis 18.12.2026 brach der Lauf hier ab, sobald der Statistiker
+    # die kommenden Freitage schon eingetragen hatte, und dann blieb auch die
+    # gueltige Zeile desselben Tages liegen. Gemeldet wird es weiterhin.
+    kommend = S.kommende_termine(letztes_blatt)
+    if kommend:
+        print(f"Hinweis: {len(kommend)} vorerfasste Termine im Blatt {sheets[-1][1]} "
+              f"uebergangen ({kommend[0].isoformat()} bis {kommend[-1].isoformat()}).")
     if args.check:
         neuer = bool(stand_neu and stand_alt and stand_neu > stand_alt)
         print(f"Mappe {os.path.basename(args.workbook)}: Stand {stand_neu}, "

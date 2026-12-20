@@ -147,8 +147,13 @@ Seit 24.10.2026 verträgt das Skript zwei Eigenheiten der Mappe, nachdem am
 selben Tag zwei Fassungen hintereinander nicht durchliefen:
 
 - **Vorerfasste Freitage.** Der Statistiker trägt kommende Termine schon im
-  Voraus ein (damals bis 08.01.2027). Als Termin zählt nur noch ein Datum mit
-  ausgefüllter Anwesenheit oder einer Buchung im Bussenjournal.
+  Voraus ein (damals bis 08.01.2027). Seit 20.12.2026 gilt schlicht: ein Datum
+  in der Zukunft wird beim Lesen übergangen, egal was in den Zellen steht. Die
+  frühere Regel verlangte nur, dass die Anwesenheit leer ist, und genau daran
+  scheiterte der Lauf vom 18.12.2026: dort standen fünf Freitage bis zum
+  05.02.2027 mit allen sechs Mitgliedern auf anwesend. Das Skript brach ab und
+  liess damit auch den gültigen 18.12. liegen. Wie viele Zeilen übergangen
+  wurden, steht als Hinweis im Protokoll des Laufs.
 - **Abgeschlossene Jahre sind eingefroren.** Alles vor dem Vorjahr wird nicht
   mehr aus der Mappe gelesen, sondern aus dem bisherigen Stand der Website
   übernommen. Eine gelöschte oder verschobene Spalte in einem alten Blatt

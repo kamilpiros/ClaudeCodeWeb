@@ -172,7 +172,7 @@ def members_row(ws, cols, hint=None):
 # --------------------------------------------------------------------------- #
 # Anwesenheit
 # --------------------------------------------------------------------------- #
-def _attendance_rows(ws):
+def _attendance_rows(ws, heute=None):
     """[(datum, {mitglied: 1 | 0 | None}), ...], ein Eintrag je Doenerfriitig.
 
     Aufbau der Mappe: im Bussenblock steht eine Zeile je Bussenposten. Ein Datum
@@ -185,7 +185,14 @@ def _attendance_rows(ws):
     zusaetzlicher Termin, den es nie gab, und es zaehlt allen eine Absenz zu
     viel. Bei doppeltem Datum gewinnt deshalb die Zeile mit den meisten
     ausgefuellten Zellen, das ist immer die echte Anwesenheitszeile.
+
+    Termine, die noch in der Zukunft liegen, werden uebergangen. Der
+    Statistiker traegt die kommenden Freitage gerne im Voraus ein und setzt
+    dabei alle auf anwesend (18.12.2026: fuenf Zeilen bis 05.02.2027, jede
+    mit allen sechs Mitgliedern auf 1). Gelesen wuerde daraus eine Anwesenheit
+    an Terminen, die gar nicht stattgefunden haben.
     """
+    heute = heute or datetime.date.today()
     h = _header(ws, "date", "part")
     if not h:
         return [], {}
@@ -196,7 +203,7 @@ def _attendance_rows(ws):
     nach_datum = {}                       # datum -> (anzahl gefuellter Zellen, rec)
     for r in range(hr + 1, ws.max_row + 1):
         d = parse_date(ws.cell(row=r, column=dc).value)
-        if not d:
+        if not d or d > heute:
             continue
         rec, gefuellt = {}, 0
         for c in cols:
@@ -213,23 +220,41 @@ def _attendance_rows(ws):
     return [(d, rec) for d, (_, rec) in sorted(nach_datum.items())], who
 
 
-def attendance(ws):
+def kommende_termine(ws, heute=None):
+    """Datumswerte der Anwesenheitsmatrix, die noch in der Zukunft liegen.
+
+    Nur zum Berichten. Gelesen werden sie nirgends, siehe `_attendance_rows`.
+    """
+    heute = heute or datetime.date.today()
+    h = _header(ws, "date", "part")
+    if not h:
+        return []
+    hr, dc, _ = h
+    tage = set()
+    for r in range(hr + 1, ws.max_row + 1):
+        d = parse_date(ws.cell(row=r, column=dc).value)
+        if d and d > heute:
+            tage.add(d)
+    return sorted(tage)
+
+
+def attendance(ws, heute=None):
     """[(datum, {mitglied: True/False}), ...] fuer jeden Termin des Blattes.
 
     Die leere Zelle wird zur Absenz, genau wie die Vereinsstatistik selbst
     rechnet. Alle Summen der Seite haengen daran.
     """
-    rows, who = _attendance_rows(ws)
+    rows, who = _attendance_rows(ws, heute)
     return [(d, {m: bool(v) for m, v in rec.items()}) for d, rec in rows], who
 
 
-def attendance_raw(ws):
+def attendance_raw(ws, heute=None):
     """Wie `attendance`, aber die leere Zelle bleibt None.
 
     Nur fuer die Anzeige. Dort soll sichtbar bleiben, ob jemand als abwesend
     erfasst wurde oder ob die Zelle schlicht nie ausgefuellt worden ist.
     """
-    return _attendance_rows(ws)[0]
+    return _attendance_rows(ws, heute)[0]
 
 
 # --------------------------------------------------------------------------- #
